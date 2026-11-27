@@ -10,6 +10,7 @@
  *   P3_4 -> yellow LED
  */
 
+// Connect NanitLib (pins P3_2/P3_3/P3_4, display object `tft`, helpers)
 #include <NanitLib.h>
 
 // Which LED / flame color is active.
@@ -147,68 +148,66 @@ void drawFlameLayer(Adafruit_ST7735 &d, int16_t cx, int16_t topY, int16_t baseY,
  *   y ~ 116     color name (must stay above 128!)
  */
 void drawTorch(ColorId color, uint8_t frame) {
-  // START_NANIT gives the Nanit board object; Display is the TFT screen.
-  auto &d = START_NANIT.Display;
-
-  const int16_t W = d.width();   // should be 160
-  const int16_t H = d.height();  // should be 128
-  const int16_t cx = W / 2;      // horizontal center of the torch
+  // `tft` is NanitLib's global display (ready after Nanit_Base_Start).
+  const int16_t W = tft.width();   // should be 160
+  const int16_t H = tft.height();  // should be 128
+  const int16_t cx = W / 2;        // horizontal center of the torch
 
   // Get flame colors for this note
   uint16_t outer, mid, core;
   flamePalette(color, outer, mid, core);
 
   // Erase previous torch, but keep the header line at the top.
-  d.fillRect(0, 12, W, H - 12, ST7735_BLACK);
+  tft.fillRect(0, 12, W, H - 12, ST7735_BLACK);
 
   // Soft glow behind the flame (only when a color is active)
   if (color != NONE) {
-    d.fillCircle(cx, 48, 28 + (frame % 3), rgb565(20, 20, 20));
-    d.fillCircle(cx, 48, 18 + (frame % 2), outer);
+    tft.fillCircle(cx, 48, 28 + (frame % 3), rgb565(20, 20, 20));
+    tft.fillCircle(cx, 48, 18 + (frame % 2), outer);
   }
 
   // Draw flame from outside -> inside (layered look + flicker)
   const uint8_t wobble = frame % 9;
-  drawFlameLayer(d, cx, 18, 62, 26 + (frame % 3), outer, wobble); // dark edge
-  drawFlameLayer(d, cx, 26, 62, 18, mid, 8 - wobble);             // main color
+  drawFlameLayer(tft, cx, 18, 62, 26 + (frame % 3), outer, wobble); // dark edge
+  drawFlameLayer(tft, cx, 26, 62, 18, mid, 8 - wobble);             // main color
   if (color != NONE) {
-    drawFlameLayer(d, cx, 34, 60, 9, core, wobble / 2); // hot center
-    d.fillCircle(cx, 56, 5, ST7735_WHITE);              // bright spark
+    drawFlameLayer(tft, cx, 34, 60, 9, core, wobble / 2); // hot center
+    tft.fillCircle(cx, 56, 5, ST7735_WHITE);             // bright spark
   }
 
   // Metal cup under the flame
-  d.fillRoundRect(cx - 18, 60, 36, 12, 3, rgb565(140, 140, 150));
-  d.drawRoundRect(cx - 18, 60, 36, 12, 3, rgb565(220, 220, 230));
-  d.fillRect(cx - 16, 62, 4, 8, rgb565(230, 230, 240)); // shiny edge
+  tft.fillRoundRect(cx - 18, 60, 36, 12, 3, rgb565(140, 140, 150));
+  tft.drawRoundRect(cx - 18, 60, 36, 12, 3, rgb565(220, 220, 230));
+  tft.fillRect(cx - 16, 62, 4, 8, rgb565(230, 230, 240)); // shiny edge
 
   // Wooden handle with darker "grain" lines
   const uint16_t wood = rgb565(110, 60, 20);
   const uint16_t woodDark = rgb565(70, 35, 10);
-  d.fillRoundRect(cx - 7, 72, 14, 34, 2, wood);
-  d.drawLine(cx - 4, 74, cx - 4, 102, woodDark);
-  d.drawLine(cx + 2, 76, cx + 2, 100, woodDark);
-  d.drawLine(cx + 5, 78, cx + 5, 98, woodDark);
+  tft.fillRoundRect(cx - 7, 72, 14, 34, 2, wood);
+  tft.drawLine(cx - 4, 74, cx - 4, 102, woodDark);
+  tft.drawLine(cx + 2, 76, cx + 2, 100, woodDark);
+  tft.drawLine(cx + 5, 78, cx + 5, 98, woodDark);
 
   // Two grip rings on the handle
-  d.drawFastHLine(cx - 8, 80, 16, rgb565(50, 25, 8));
-  d.drawFastHLine(cx - 8, 92, 16, rgb565(50, 25, 8));
+  tft.drawFastHLine(cx - 8, 80, 16, rgb565(50, 25, 8));
+  tft.drawFastHLine(cx - 8, 92, 16, rgb565(50, 25, 8));
 
   // Metal base (pommel) at the bottom of the handle
-  d.fillRoundRect(cx - 11, 104, 22, 8, 2, rgb565(90, 90, 100));
-  d.drawRoundRect(cx - 11, 104, 22, 8, 2, rgb565(180, 180, 190));
+  tft.fillRoundRect(cx - 11, 104, 22, 8, 2, rgb565(90, 90, 100));
+  tft.drawRoundRect(cx - 11, 104, 22, 8, 2, rgb565(180, 180, 190));
 
   // Color label at the bottom.
   // Text size 1 is 8 px tall; y = H - 12 keeps it on-screen.
-  d.setTextSize(1);
-  d.setTextColor(mid, ST7735_BLACK);
-  d.setCursor(cx - 18, H - 12);
-  d.print(colorName(color));
+  tft.setTextSize(1);
+  tft.setTextColor(mid, ST7735_BLACK);
+  tft.setCursor(cx - 18, H - 12);
+  tft.print(colorName(color));
 }
 
 // Runs once when the board powers on / resets.
 void setup() {
-  // Create/init Nanit (turns on the built-in display).
-  auto &nanit = START_NANIT;
+  // Init NanitLib: turns on backlight and prepares the built-in display (`tft`).
+  Nanit_Base_Start();
 
   // Configure LED pins as outputs.
   pinMode(P3_2, OUTPUT); // green
@@ -216,17 +215,16 @@ void setup() {
   pinMode(P3_4, OUTPUT); // yellow
   allLedsOff();
 
-  auto &d = nanit.Display;
-  d.fillScreen(ST7735_BLACK);
+  tft.fillScreen(ST7735_BLACK);
 
   // Header line: title + live screen resolution (e.g. 160x128)
-  d.setTextSize(1);
-  d.setTextColor(ST7735_WHITE);
-  d.setCursor(4, 2);
-  d.print("Torch Melody ");
-  d.print(d.width());
-  d.print('x');
-  d.print(d.height());
+  tft.setTextSize(1);
+  tft.setTextColor(ST7735_WHITE);
+  tft.setCursor(4, 2);
+  tft.print("Torch Melody ");
+  tft.print(tft.width());
+  tft.print('x');
+  tft.print(tft.height());
 }
 
 // Runs forever: play the melody, then repeat.
